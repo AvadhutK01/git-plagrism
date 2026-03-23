@@ -9,16 +9,13 @@ import os
 
 ALLOWED_EXT = ['.py', '.js', '.java', '.cpp', '.c']
 MAX_SNIPPETS_PER_FILE = 5
-SNIPPET_LINES = 10
-MIN_SNIPPET_LENGTH = 80
+SNIPPET_LINES = 12
+MIN_SNIPPET_LENGTH = 60
 
 GITHUB_TOKEN = ""
 
 SEARCH_CACHE = {}
 GITHUB_URL = "https://api.github.com/search/code"
-
-# safe batching size (keeps query under GitHub limits)
-MAX_TERMS_PER_QUERY = 4
 
 
 # ===================== ZIP EXTRACTION =====================
@@ -47,19 +44,17 @@ def extract_code_files(zip_file):
 
 def is_interesting(snippet):
     keywords = [
-        'def ', 'class ', 'import ', 'return ',
-        '{', '}', '=', '=>', 'new '
+        'def ', 'class ', 'return ', 'if ', 'for ', 'while ',
+        '{', '}', '=', '=>'
     ]
-    return sum(k in snippet for k in keywords) >= 2
+    return sum(k in snippet for k in keywords) >= 3
 
 
 def extract_snippets(code):
-
     lines = [l.rstrip() for l in code.splitlines() if l.strip()]
     snippets = []
 
     for i in range(0, len(lines) - SNIPPET_LINES + 1):
-
         block = '\n'.join(lines[i:i + SNIPPET_LINES])
 
         if len(block) < MIN_SNIPPET_LENGTH:
@@ -86,7 +81,6 @@ def smart_github_request(params):
     }
 
     while True:
-
         r = requests.get(
             GITHUB_URL,
             headers=headers,
@@ -94,14 +88,12 @@ def smart_github_request(params):
             timeout=15
         )
 
-        print(r)
-        # SUCCESS
+        print("STATUS:", r.status_code)
+
         if r.status_code == 200:
             return r
 
-        # RATE LIMITED
         if r.status_code == 403:
-
             remaining = int(r.headers.get("X-RateLimit-Remaining", 0))
 
             if remaining == 0:
@@ -112,73 +104,89 @@ def smart_github_request(params):
                 time.sleep(sleep_time)
                 continue
 
-        # secondary rate limit
         if r.status_code == 429:
             retry = int(r.headers.get("Retry-After", 10))
             print(f"Retry after {retry}s")
             time.sleep(retry)
             continue
 
-        # other errors
         print("GitHub error:", r.status_code, r.text[:200])
         return None
 
 
-def batch_search(snippets):
-    """
-    Search multiple snippets in ONE query using OR
-    """
+# ===================== QUERY BUILDER =====================
 
+def build_query(snippet):
+    lines = snippet.split('\n')
+    clean = [l.strip() for l in lines if l.strip()]
+
+    if not clean:
+        return None
+
+    # pick a strong line (prefer function or logic lines)
+    candidates = [
+        l for l in clean
+        if any(k in l for k in ['def ', 'return ', 'for ', 'while ', '='])
+    ]
+
+    if not candidates:
+        return None
+
+    # choose a good representative line
+    line = random.choice(candidates)
+
+    if len(line) < 20:
+        return None
+
+    return f'"{line}"'
+
+# ===================== SEARCH =====================
+
+def search_snippet(snippet):
+
+    if snippet in SEARCH_CACHE:
+        return SEARCH_CACHE[snippet]
+
+    query = build_query(snippet)
+
+    if not query:
+        SEARCH_CACHE[snippet] = False
+        return False
+
+    print("QUERY:", query)
+
+    params = {
+        "q": query + " language:python",
+        "per_page": 5
+    }
+
+    r = smart_github_request(params)
+
+    if not r:
+        SEARCH_CACHE[snippet] = False
+        return False
+
+    data = r.json()
+    total = data.get("total_count", 0)
+
+    print("MATCHES:", total)
+
+    # 🔥 stricter threshold to avoid noise
+    found = total > 3
+
+    SEARCH_CACHE[snippet] = found
+
+    time.sleep(2)
+
+    return found
+
+
+def batch_search(snippets):
     results = []
 
-    for i in range(0, len(snippets), MAX_TERMS_PER_QUERY):
-
-        batch = snippets[i:i + MAX_TERMS_PER_QUERY]
-
-        query_parts = []
-
-        for snippet in batch:
-
-            if snippet in SEARCH_CACHE:
-                results.append(SEARCH_CACHE[snippet])
-                continue
-
-            words = re.findall(r'\w+', snippet)
-
-            if len(words) < 6:
-                SEARCH_CACHE[snippet] = False
-                results.append(False)
-                continue
-
-            phrase = " ".join(words[:6])
-            query_parts.append(f'"{phrase}"')
-
-        if not query_parts:
-            continue
-
-        query = " OR ".join(query_parts)
-
-        params = {
-            "q": query,
-            "per_page": 1
-        }
-
-        r = smart_github_request(params)
-
-        if not r:
-            results.extend([False] * len(batch))
-            continue
-
-        print(r.json())
-
-        found = r.json().get("total_count", 0) > 0
-
-        for snippet in batch:
-            SEARCH_CACHE[snippet] = found
-            results.append(found)
-
-        # small delay to avoid secondary limits
-        time.sleep(2)
+    for snippet in snippets:
+        result = search_snippet(snippet)
+        results.append(result)
 
     return results
 
@@ -192,9 +200,11 @@ def calculate_report(files_dict):
 
     for filename, code in files_dict.items():
 
-        print("Scanning:", filename)
+        print("\nScanning:", filename)
 
         snippets = extract_snippets(code)
+
+        print("Snippets found:", len(snippets))
 
         results = batch_search(snippets)
 
@@ -215,17 +225,3 @@ def calculate_report(files_dict):
         "copied": copied,
         "cloned": 0.0
     }
-
-
-# ===================== RUN =====================
-
-if __name__ == "__main__":
-
-    zip_path = "your_zip_here.zip"
-
-    files = extract_code_files(zip_path)
-
-    report = calculate_report(files)
-
-    print("\nFINAL REPORT:")
-    print(report)
