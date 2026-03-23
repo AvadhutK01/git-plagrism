@@ -1,0 +1,126 @@
+{% extends "uploader/base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <!-- Messages Section -->
+        {% if message %}
+        <div class="alert alert-success alert-dismissible fade show glass-card mb-4" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            {{ message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endif %}
+
+        <!-- Upload Card -->
+        <div class="card glass-card mb-4">
+            <div class="card-body p-4">
+                <h3 class="card-title h4 mb-4 text-center">
+                    <i class="bi bi-file-earmark-zip-fill text-primary me-2"></i>Analyze Your Project
+                </h3>
+                <form method="post" enctype="multipart/form-data" id="uploadForm">
+                    {% csrf_token %}
+                    <div class="mb-4">
+                        <label for="{{ form.zip_file.id_for_label }}" class="form-label fw-bold">Select Project ZIP
+                            File</label>
+                        <input type="file" name="{{ form.zip_file.name }}" class="form-control"
+                            id="{{ form.zip_file.id_for_label }}" required>
+                        {% if form.zip_file.errors %}
+                        <div class="text-danger small mt-1">
+                            {{ form.zip_file.errors }}
+                        </div>
+                        {% endif %}
+                        <div class="form-text mt-2">Maximum file size: 500KB. Only .zip files accepted.</div>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary d-flex align-items-center justify-content-center"
+                            id="submitBtn">
+                            <span class="spinner-border spinner-border-sm me-2 d-none" role="status"
+                                aria-hidden="true"></span>
+                            <i class="bi bi-rocket-takeoff-fill me-2" id="btnIcon"></i>
+                            <span id="btnText">Upload and Analyze</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <script>
+            // Clear form on page load/reload
+            window.addEventListener('load', function() {
+                document.getElementById('uploadForm').reset();
+            });
+
+            document.getElementById('uploadForm').addEventListener('submit', function (e) {
+                var btn = document.getElementById('submitBtn');
+                var spinner = btn.querySelector('.spinner-border');
+                var icon = document.getElementById('btnIcon');
+                var text = document.getElementById('btnText');
+                var reportCard = document.getElementById('reportCard');
+
+                if (this.checkValidity()) {
+                    btn.disabled = true;
+                    spinner.classList.remove('d-none');
+                    icon.classList.add('d-none');
+                    text.textContent = 'Analyzing...';
+
+                    // Clear previous report if it exists
+                    if (reportCard) {
+                        reportCard.style.display = 'none';
+                    }
+                }
+            });
+        </script>
+
+        <!-- Report Card -->
+        {% if report %}
+        <div id="reportCard" class="card glass-card animate__animated animate__fadeInUp">
+            <div class="card-body p-4">
+                <h3 class="card-title h4 mb-4">
+                    <i class="bi bi-bar-chart-fill text-accent me-2"></i>Analysis Report
+                </h3>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-medium text-success"><i class="bi bi-stars me-1"></i>Originality</span>
+                        <span class="fw-bold">{{ report.original }}%</span>
+                    </div>
+                    <div class="progress" style="height: 12px; border-radius: 6px;">
+                        <div class="progress-bar bg-success" role="progressbar" style="width: {{ report.original }}%"
+                            aria-valuenow="{{ report.original }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-medium text-warning"><i class="bi bi-copy me-1"></i>Copied</span>
+                        <span class="fw-bold">{{ report.copied }}%</span>
+                    </div>
+                    <div class="progress" style="height: 12px; border-radius: 6px;">
+                        <div class="progress-bar bg-warning" role="progressbar" style="width: {{ report.copied }}%"
+                            aria-valuenow="{{ report.copied }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+
+                <div class="mb-0">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span class="fw-medium text-danger"><i class="bi bi-files me-1"></i>Cloned</span>
+                        <span class="fw-bold">{{ report.cloned }}%</span>
+                    </div>
+                    <div class="progress" style="height: 12px; border-radius: 6px;">
+                        <div class="progress-bar bg-danger" role="progressbar" style="width: {{ report.cloned }}%"
+                            aria-valuenow="{{ report.cloned }}" aria-valuemin="0" aria-valuemax="100"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 p-4 pt-0">
+                <div class="alert alert-light border-0 small mb-0">
+                    <i class="bi bi-info-circle me-1"></i> Scores are calculated based on snippet comparisons across
+                    GitHub and common open-source repositories.
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

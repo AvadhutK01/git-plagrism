@@ -1,0 +1,142 @@
+{% extends "uploader/base.html" %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center" style="min-height: 50vh;">
+    <div class="col-md-6 col-lg-5">
+        <div class="card glass-card">
+            <div class="card-body p-5">
+                <!-- Header -->
+                <div class="text-center mb-4">
+                    <div class="auth-icon mb-3">
+                        <i class="bi bi-person-circle" style="font-size: 3rem; color: var(--accent-color);"></i>
+                    </div>
+                    <h2 class="h4 fw-bold mb-1">Welcome Back</h2>
+                    <p class="text-muted small">Sign in to access CodeChecker</p>
+                </div>
+
+                <!-- Error Alert -->
+                {% if error %}
+                <div class="alert alert-danger alert-dismissible fade show d-flex align-items-center gap-2 py-2 small"
+                    role="alert">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    {{ error }}
+                    <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+                {% endif %}
+
+                <!-- Login Form -->
+                <form method="post" id="loginForm" novalidate>
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label for="id_login_username" class="form-label fw-semibold small">Username</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-transparent border-end-0">
+                                <i class="bi bi-person text-muted"></i>
+                            </span>
+                            <input type="text" name="{{ form.username.html_name }}" id="id_login_username"
+                                class="form-control border-start-0 ps-0{% if form.username.errors %} is-invalid{% endif %}"
+                                placeholder="Enter your username" value="{{ form.username.value|default:'' }}" required>
+                        </div>
+                        {% if form.username.errors %}
+                        <div class="text-danger small mt-1">{{ form.username.errors|join:", " }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="id_login_password" class="form-label fw-semibold small">Password</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-transparent border-end-0">
+                                <i class="bi bi-lock text-muted"></i>
+                            </span>
+                            <input type="password" name="{{ form.password.html_name }}" id="id_login_password"
+                                class="form-control border-start-0 ps-0 border-end-0" placeholder="Enter your password"
+                                required>
+                            <button class="btn btn-outline-secondary border-start-0" type="button" id="toggleLoginPwd"
+                                tabindex="-1">
+                                <i class="bi bi-eye" id="loginEyeIcon"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit"
+                            class="btn btn-primary d-flex align-items-center justify-content-center gap-2"
+                            id="loginBtn">
+                            <i class="bi bi-box-arrow-in-right"></i>
+                            Sign In
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Divider -->
+                <div class="d-flex align-items-center my-4">
+                    <hr class="flex-grow-1">
+                    <span class="px-3 text-muted small">OR</span>
+                    <hr class="flex-grow-1">
+                </div>
+
+                <!-- Register Link -->
+                <div class="text-center">
+                    <p class="text-muted small mb-0">
+                        Don't have an account?
+                        <a href="{% url 'register' %}" class="text-decoration-none fw-semibold"
+                            style="color: var(--accent-color);">
+                            Create one
+                        </a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .input-group .form-control:focus {
+        box-shadow: none;
+        border-color: var(--accent-color);
+    }
+
+    .input-group-text,
+    .input-group .form-control,
+    .input-group .btn {
+        border-color: #dee2e6;
+    }
+
+    .input-group:focus-within .input-group-text,
+    .input-group:focus-within .form-control,
+    .input-group:focus-within .btn {
+        border-color: var(--accent-color);
+    }
+
+    .auth-icon {
+        animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+
+        0%,
+        100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.05);
+        }
+    }
+</style>
+
+<script>
+    document.getElementById('toggleLoginPwd').addEventListener('click', function () {
+        const input = document.getElementById('id_login_password');
+        const icon = document.getElementById('loginEyeIcon');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.className = 'bi bi-eye-slash';
+        } else {
+            input.type = 'password';
+            icon.className = 'bi bi-eye';
+        }
+    });
+</script>
+{% endblock %}
